@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Warehouse Optimiser</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0f172a;color:#e2e8f0;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{background:#020617;padding:10px 18px;display:flex;align-items:center;gap:12px;border-bottom:2px solid #f59e0b;flex-shrink:0}
+header h1{font-size:19px;font-weight:800;color:#f59e0b;letter-spacing:-.3px}
+header span{color:#475569;font-size:12px}
+.main{display:flex;flex:1;overflow:hidden;min-height:0}
+.left-panel{width:210px;background:#020617;border-right:1px solid #1e293b;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.center{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.right-panel{width:310px;background:#020617;border-left:1px solid #1e293b;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;flex-shrink:0}
+.section{background:#1e293b;border-radius:8px;padding:11px;border:1px solid #334155}
+.section-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#64748b;margin-bottom:9px}
+.tool-btn{display:flex;align-items:center;gap:7px;width:100%;padding:7px 9px;background:#0f172a;border:2px solid transparent;border-radius:6px;color:#e2e8f0;cursor:pointer;font-size:12px;margin-bottom:5px;transition:all .12s;text-align:left}
+.tool-btn:hover{background:#1e293b;border-color:#475569}
+.tool-btn.active{background:#1e3a8a;border-color:#3b82f6}
+.warehouse-grid{display:inline-grid;gap:1px;background:#0f172a;border:1px solid #0f172a;user-select:none;cursor:crosshair}
+.grid-cell{width:34px;height:34px;background:#1e293b;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;color:#475569;position:relative;border-radius:2px;transition:filter .08s}
+.grid-cell:hover{filter:brightness(1.35)}
+.grid-cell.shelf{background:#263f59;color:#94a3b8}
+.grid-cell.shelf.labeled{background:#1d3a54;color:#7dd3fc}
+.grid-cell.dispatch{background:#92400e !important;color:#fef3c7 !important;font-size:13px}
+/* Proximity colour scale */
+.grid-cell.p0{background:#14532d;color:#bbf7d0}
+.grid-cell.p1{background:#166534;color:#bbf7d0}
+.grid-cell.p2{background:#15803d;color:#dcfce7}
+.grid-cell.p3{background:#4d7c0f;color:#ecfccb}
+.grid-cell.p4{background:#65a30d;color:#f7fee7}
+.grid-cell.p5{background:#a16207;color:#fef9c3}
+.grid-cell.p6{background:#b45309;color:#fef3c7}
+.grid-cell.p7{background:#c2410c;color:#ffedd5}
+.grid-cell.p8{background:#b91c1c;color:#fee2e2}
+.grid-cell.p9{background:#991b1b;color:#fecaca}
+/* Hover highlight */
+.grid-cell.item-highlight{outline:2px solid #f59e0b;z-index:2}
+.btn{padding:6px 13px;border:none;border-radius:6px;cursor:pointer;font-size:12px;font-weight:700;transition:all .12s}
+.btn-primary{background:#1d4ed8;color:#fff}
+.btn-primary:hover{background:#1e40af}
+.btn-success{background:#15803d;color:#fff}
+.btn-success:hover{background:#166534}
+.btn-warning{background:#d97706;color:#fff}
+.btn-warning:hover{background:#b45309}
+.btn-secondary{background:#334155;color:#e2e8f0}
+.btn-secondary:hover{background:#475569}
+.btn-danger{background:#dc2626;color:#fff}
+.btn-danger:hover{background:#b91c1c}
+.btn-sm{padding:4px 9px;font-size:11px}
+.form-row{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+label{font-size:11px;color:#94a3b8;white-space:nowrap}
+input[type="number"],input[type="range"]{background:#0f172a;border:1px solid #334155;border-radius:4px;color:#e2e8f0;padding:4px 7px;font-size:12px;width:100%}
+input[type="number"]:focus,input[type="range"]:focus{outline:none;border-color:#3b82f6}
+input[type="file"]{display:none}
+.items-table{width:100%;border-collapse:collapse;font-size:11px}
+.items-table th{background:#0f172a;color:#64748b;padding:5px 7px;text-align:left;font-weight:700;text-transform:uppercase;font-size:9px;letter-spacing:.06em;position:sticky;top:0;z-index:1}
+.items-table td{padding:4px 7px;border-bottom:1px solid #0f172a;color:#e2e8f0;cursor:pointer}
+.items-table tr:hover td{background:#0f172a}
+.scrollable{overflow-y:auto;max-height:220px}
+.badge{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:9999px;font-size:9px;font-weight:800}
+.bg{background:#14532d;color:#86efac}
+.by{background:#713f12;color:#fde68a}
+.br{background:#7f1d1d;color:#fca5a5}
+.rec-card{background:#0f172a;border-radius:7px;padding:9px;margin-bottom:8px;border-left:3px solid #f59e0b}
+.rec-name{font-weight:800;font-size:12px;color:#f1f5f9;margin-bottom:3px}
+.rec-meta{font-size:10px;color:#64748b;margin-bottom:6px}
+.rec-move{display:flex;align-items:center;gap:6px}
+.loc-box{background:#1e293b;border-radius:5px;padding:5px 8px;text-align:center;flex:1}
+.loc-label{font-size:9px;color:#64748b;margin-bottom:2px}
+.loc-val{font-size:14px;font-weight:800}
+.loc-prox{font-size:9px;margin-top:2px}
+.arrow-box{color:#f59e0b;font-size:18px;flex-shrink:0}
+.gain-box{text-align:center;width:36px}
+.gain-val{font-size:15px;font-weight:800;color:#4ade80}
+.gain-label{font-size:9px;color:#64748b}
+.info-empty{font-size:12px;color:#475569;text-align:center;padding:18px 8px}
+.flex-row{display:flex;gap:6px;flex-wrap:wrap}
+.stat-bar{display:flex;gap:12px;font-size:11px;color:#64748b;padding:4px 0;flex-wrap:wrap}
+.stat-item strong{color:#94a3b8}
+.tag{background:#1e3a5f;color:#93c5fd;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.legend-item{display:flex;align-items:center;gap:4px;font-size:10px;color:#94a3b8}
+.ld{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+.notif{position:fixed;bottom:18px;right:18px;padding:9px 16px;border-radius:8px;font-size:12px;font-weight:700;z-index:1000;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:opacity .3s}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" fill="#f59e0b"/><rect x="4" y="14" width="5" height="10" rx="1" fill="#020617"/><rect x="11" y="10" width="5" height="14" rx="1" fill="#020617"/><rect x="18" y="6" width="5" height="18" rx="1" fill="#020617"/><rect x="4" y="4" width="20" height="2" rx="1" fill="#020617"/></svg>
+  <h1>Warehouse Optimiser</h1>
+  <span>Layout Editor &amp; Item Optimisation</span>
+</header>
+
+<div class="main">
+
+<!-- LEFT PANEL -->
+<div class="left-panel">
+
+  <div class="section">
+    <div class="section-title">Grid Size</div>
+    <div class="form-row"><label>Rows</label><input type="number" id="gridRows" value="14" min="4" max="35"></div>
+    <div class="form-row"><label>Cols</label><input type="number" id="gridCols" value="20" min="4" max="45"></div>
+    <button class="btn btn-primary" style="width:100%" onclick="resizeGrid()">Apply Size</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Drawing Tools</div>
+    <button class="tool-btn active" id="tool-shelf" onclick="setTool('shelf')">
+      <span class="ld" style="background:#263f59;border:1px solid #3b82f6"></span>Place Shelf
+    </button>
+    <button class="tool-btn" id="tool-erase" onclick="setTool('erase')">
+      <span class="ld" style="background:#1e293b;border:1px solid #475569"></span>Erase
+    </button>
+    <button class="tool-btn" id="tool-dispatch" onclick="setTool('dispatch')">
+      <span class="ld" style="background:#92400e"></span>Dispatch Point
+    </button>
+    <div style="font-size:10px;color:#475569;margin-top:2px">Click &amp; drag to draw shelves</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Actions</div>
+    <button class="btn btn-warning" style="width:100%;margin-bottom:6px" onclick="autoLabelShelves()">Auto-Label Shelves</button>
+    <button class="btn btn-success" style="width:100%;margin-bottom:6px" onclick="calculateProximity()">Calculate Proximity</button>
+    <button class="btn btn-secondary" style="width:100%;margin-bottom:6px" onclick="toggleProximity()">Toggle Proximity View</button>
+    <button class="btn btn-secondary" style="width:100%;margin-bottom:6px" onclick="loadPreset()">Load Example Layout</button>
+    <button class="btn btn-danger" style="width:100%" onclick="clearGrid()">Clear Grid</button>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Optimisation Threshold</div>
+    <div class="form-row"><label>Steps</label><input type="number" id="threshold" value="3" min="1" max="30"></div>
+    <div style="font-size:10px;color:#475569;margin-top:2px">Flag items where proximity differs by more than this value from optimal</div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Legend</div>
+    <div class="legend">
+      <div class="legend-item"><div class="ld" style="background:#1e293b;border:1px solid #334155"></div>Floor</div>
+      <div class="legend-item"><div class="ld" style="background:#263f59"></div>Shelf</div>
+      <div class="legend-item"><div class="ld" style="background:#92400e"></div>Dispatch</div>
+      <div class="legend-item"><div class="ld" style="background:#14532d"></div>Near</div>
+      <div class="legend-item"><div class="ld" style="background:#a16207"></div>Mid</div>
+      <div class="legend-item"><div class="ld" style="background:#991b1b"></div>Far</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CENTER -->
+<div class="center">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <span style="font-size:14px;font-weight:800;color:#f1f5f9">Warehouse Layout</span>
+    <div class="stat-bar" id="statBar">
+      <span class="stat-item"><strong>0</strong> shelves</span>
+      <span class="stat-item"><strong>0</strong> labeled</span>
+      <span class="stat-item">No dispatch</span>
+    </div>
+  </div>
+  <div id="warehouseContainer" style="overflow:auto;flex:1;min-height:0">
+    <div id="warehouseGrid" class="warehouse-grid"></div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="right-panel">
+
+  <div class="section">
+    <div class="section-title">CSV Import / Export</div>
+    <div style="font-size:10px;color:#94a3b8;margin-bottom:8px">Columns: name · barcode · frequency · aisle · shelf</div>
+    <input type="file" id="csvFile" accept=".csv" onchange="handleCSVUpload(event)">
+    <div class="flex-row">
+      <button class="btn btn-primary btn-sm" onclick="document.getElementById('csvFile').click()">Import CSV</button>
+      <button class="btn btn-secondary btn-sm" onclick="downloadSampleCSV()">Download Sample CSV</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Items <span class="tag" id="itemCount">0</span></div>
+    <div class="scrollable">
+      <table class="items-table">
+        <thead><tr><th>Item</th><th>Freq</th><th>Loc</th><th>Prox</th><th>OK?</th></tr></thead>
+        <tbody id="itemsBody"><tr><td colspan="5" class="info-empty">No items imported</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section" style="flex-shrink:0">
+    <div class="section-title">Optimisation</div>
+    <div class="flex-row" style="margin-bottom:8px">
+      <button class="btn btn-success" onclick="runOptimization()">Run Optimisation</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportRecommendations()">Export CSV</button>
+    </div>
+    <div id="optResults"><div class="info-empty">Run optimisation to see relocation recommendations</div></div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ─── CONSTANTS ───────────────────────────────────────────────
+const FLOOR='floor', SHELF='shelf';
+
+// ─── STATE ───────────────────────────────────────────────────
+let S={
+  rows:14, cols:20,
+  grid:[], // [{type,aisle,shelf}]
+  dispatch:null, // {r,c}
+  tool:'shelf',
+  drawing:false,
+  items:[], // [{name,barcode,frequency,aisle,shelf}]
+  proximity:{}, // "r,c"->number
+  showProx:false,
+  lastRecs:[]
+};
+
+// ─── GRID HELPERS ────────────────────────────────────────────
+function emptyGrid(r,c){
+  return Array.from({length:r},()=>Array.from({length:c},()=>({type:FLOOR,aisle:null,shelf:null})));
+}
+
+function cell(r,c){return S.grid[r]?.[c];}
+function isShelf(r,c){return cell(r,c)?.type===SHELF;}
+function isDispatch(r,c){return S.dispatch&&S.dispatch.r===r&&S.dispatch.c===c;}
+
+// ─── INIT ────────────────────────────────────────────────────
+function init(){
+  S.rows=+document.getElementById('gridRows').value;
+  S.cols=+document.getElementById('gridCols').value;
+  S.grid=emptyGrid(S.rows,S.cols);
+  S.dispatch=null; S.proximity={}; S.showProx=false;
+  renderGrid();
+}
+
+function resizeGrid(){
+  const nr=+document.getElementById('gridRows').value;
+  const nc=+document.getElementById('gridCols').value;
+  const ng=emptyGrid(nr,nc);
+  for(let r=0;r<Math.min(S.rows,nr);r++)
+    for(let c=0;c<Math.min(S.cols,nc);c++)
+      ng[r][c]={...S.grid[r][c]};
+  S.rows=nr; S.cols=nc; S.grid=ng;
+  if(S.dispatch&&(S.dispatch.r>=nr||S.dispatch.c>=nc)) S.dispatch=null;
+  S.proximity={}; S.showProx=false;
+  renderGrid();
+}
+
+function clearGrid(){
+  S.grid=emptyGrid(S.rows,S.cols);
+  S.dispatch=null; S.proximity={}; S.showProx=false;
+  renderGrid(); updateItemsTable();
+}
+
+// ─── TOOLS ───────────────────────────────────────────────────
+function setTool(t){
+  S.tool=t;
+  document.querySelectorAll('.tool-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tool-'+t)?.classList.add('active');
+}
+
+function applyTool(r,c){
+  if(r<0||r>=S.rows||c<0||c>=S.cols) return;
+  if(S.tool==='dispatch'){
+    S.dispatch={r,c};
+    S.grid[r][c]={type:FLOOR,aisle:null,shelf:null};
+    S.proximity={}; S.showProx=false;
+    renderGrid();
+  } else if(S.tool==='shelf'){
+    if(isDispatch(r,c)) return;
+    S.grid[r][c]={type:SHELF,aisle:null,shelf:null};
+    S.proximity={}; S.showProx=false;
+    refreshCell(r,c);
+    updateStatBar();
+  } else if(S.tool==='erase'){
+    if(isDispatch(r,c)) S.dispatch=null;
+    S.grid[r][c]={type:FLOOR,aisle:null,shelf:null};
+    S.proximity={}; S.showProx=false;
+    refreshCell(r,c);
+    updateStatBar();
+  }
+}
+
+// ─── RENDER ──────────────────────────────────────────────────
+function proxClass(p){
+  const t=[2,4,6,8,10,13,16,19,24];
+  for(let i=0;i<t.length;i++) if(p<=t[i]) return 'p'+i;
+  return 'p9';
+}
+
+function renderGrid(){
+  const g=document.getElementById('warehouseGrid');
+  g.style.gridTemplateColumns=`repeat(${S.cols},34px)`;
+  const frag=document.createDocumentFragment();
+  for(let r=0;r<S.rows;r++){
+    for(let c=0;c<S.cols;c++){
+      const el=document.createElement('div');
+      el.className='grid-cell';
+      el.dataset.r=r; el.dataset.c=c;
+      setCellAppearance(el,r,c);
+      frag.appendChild(el);
+    }
+  }
+  g.innerHTML='';
+  g.appendChild(frag);
+  updateStatBar();
+}
+
+function setCellAppearance(el,r,c){
+  const cd=cell(r,c);
+  el.className='grid-cell';
+  el.textContent='';
+  el.title='';
+  el.style.color='';
+  if(isDispatch(r,c)){
+    el.classList.add('dispatch');
+    el.textContent='D';
+  } else if(cd?.type===SHELF){
+    const key=`${r},${c}`;
+    if(S.showProx && S.proximity[key]!==undefined){
+      el.classList.add(proxClass(S.proximity[key]));
+      el.textContent=S.proximity[key];
+    } else {
+      el.classList.add('shelf');
+      if(cd.aisle) el.classList.add('labeled');
+      el.textContent=cd.aisle?`${cd.aisle}${cd.shelf}`:'';
+    }
+    if(cd.aisle){
+      const p=S.proximity[key];
+      el.title=`Aisle ${cd.aisle} · Shelf ${cd.shelf}${p!==undefined?' · Proximity: '+p:''}`;
+    }
+  } else {
+    el.classList.add('floor');
+  }
+}
+
+function refreshCell(r,c){
+  const el=document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+  if(el) setCellAppearance(el,r,c);
+}
+
+function updateStatBar(){
+  const shelves=S.grid.flat().filter(c=>c.type===SHELF).length;
+  const labeled=S.grid.flat().filter(c=>c.type===SHELF&&c.aisle).length;
+  document.getElementById('statBar').innerHTML=
+    `<span class="stat-item"><strong>${shelves}</strong> shelves</span>`+
+    `<span class="stat-item"><strong>${labeled}</strong> labeled</span>`+
+    `<span class="stat-item">${S.dispatch?'<strong style="color:#f59e0b">1</strong> dispatch':'No dispatch'}</span>`;
+}
+
+// ─── GRID EVENTS (event delegation) ──────────────────────────
+(function(){
+  const grid=document.getElementById('warehouseGrid');
+  grid.addEventListener('mousedown',e=>{
+    e.preventDefault();
+    const el=e.target.closest('.grid-cell');
+    if(!el) return;
+    S.drawing=true;
+    applyTool(+el.dataset.r,+el.dataset.c);
+  });
+  grid.addEventListener('mousemove',e=>{
+    if(!S.drawing||S.tool==='dispatch') return;
+    const el=e.target.closest('.grid-cell');
+    if(!el) return;
+    applyTool(+el.dataset.r,+el.dataset.c);
+  });
+  document.addEventListener('mouseup',()=>{ S.drawing=false; });
+})();
+
+// ─── AUTO LABEL ───────────────────────────────────────────────
+function autoLabelShelves(){
+  // Reset labels
+  for(let r=0;r<S.rows;r++)
+    for(let c=0;c<S.cols;c++)
+      if(S.grid[r][c].type===SHELF){ S.grid[r][c].aisle=null; S.grid[r][c].shelf=null; }
+
+  // Find columns with shelves and assign aisle letters
+  const colsWithShelves=[];
+  for(let c=0;c<S.cols;c++){
+    for(let r=0;r<S.rows;r++){
+      if(S.grid[r][c].type===SHELF){ colsWithShelves.push(c); break; }
+    }
+  }
+
+  function aisleLabel(i){
+    if(i<26) return String.fromCharCode(65+i);
+    return String.fromCharCode(64+Math.floor(i/26))+String.fromCharCode(65+(i%26));
+  }
+
+  colsWithShelves.forEach((col,idx)=>{
+    const label=aisleLabel(idx);
+    let n=1;
+    for(let r=0;r<S.rows;r++){
+      if(S.grid[r][col].type===SHELF){
+        S.grid[r][col]={type:SHELF,aisle:label,shelf:n++};
+      }
+    }
+  });
+
+  renderGrid(); updateItemsTable();
+  notify(`Shelves labeled — ${colsWithShelves.length} aisle${colsWithShelves.length!==1?'s':''} assigned`);
+}
+
+// ─── PROXIMITY (BFS) ─────────────────────────────────────────
+function calculateProximity(){
+  if(!S.dispatch){ notify('Place a dispatch point first','err'); return; }
+  const {r:dr,c:dc}=S.dispatch;
+  const dist=Array.from({length:S.rows},()=>new Int32Array(S.cols).fill(-1));
+  const q=[[dr,dc]]; dist[dr][dc]=0;
+  const dirs=[[0,1],[0,-1],[1,0],[-1,0]];
+  let head=0;
+  while(head<q.length){
+    const [r,c]=q[head++];
+    for(const [dr2,dc2] of dirs){
+      const nr=r+dr2,nc=c+dc2;
+      if(nr>=0&&nr<S.rows&&nc>=0&&nc<S.cols&&dist[nr][nc]===-1&&S.grid[nr][nc].type!==SHELF){
+        dist[nr][nc]=dist[r][c]+1;
+        q.push([nr,nc]);
+      }
+    }
+  }
+  const prox={};
+  for(let r=0;r<S.rows;r++){
+    for(let c=0;c<S.cols;c++){
+      if(S.grid[r][c].type===SHELF){
+        let mn=Infinity;
+        for(const [dr2,dc2] of dirs){
+          const nr=r+dr2,nc=c+dc2;
+          if(nr>=0&&nr<S.rows&&nc>=0&&nc<S.cols&&dist[nr][nc]>=0)
+            mn=Math.min(mn,dist[nr][nc]);
+        }
+        if(mn<Infinity) prox[`${r},${c}`]=mn+1;
+      }
+    }
+  }
+  S.proximity=prox;
+  S.showProx=true;
+  renderGrid(); updateItemsTable();
+  notify(`Proximity calculated for ${Object.keys(prox).length} shelf positions`);
+}
+
+function toggleProximity(){
+  if(Object.keys(S.proximity).length===0){ notify('Calculate proximity first','err'); return; }
+  S.showProx=!S.showProx;
+  renderGrid();
+}
+
+// ─── CSV ─────────────────────────────────────────────────────
+function handleCSVUpload(e){
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=ev=>parseCSV(ev.target.result);
+  rd.readAsText(f);
+  e.target.value='';
+}
+
+function parseCSV(text){
+  const lines=text.replace(/\r/g,'').trim().split('\n');
+  const isHeader=/[a-zA-Z]{2,}/.test(lines[0].split(',')[2]??'');
+  const start=isHeader?1:0;
+  const items=[];
+  for(let i=start;i<lines.length;i++){
+    const p=lines[i].split(',').map(s=>s.trim().replace(/^"|"$/g,''));
+    if(p.length<5) continue;
+    const [name,barcode,freq,aisle,shelf]=p;
+    if(!name||!barcode) continue;
+    items.push({name,barcode,frequency:+freq||0,aisle:aisle.toUpperCase(),shelf:+shelf||shelf});
+  }
+  S.items=items;
+  updateItemsTable();
+  notify(`Imported ${items.length} items`);
+}
+
+function downloadSampleCSV(){
+  const rows=[
+    'item_name,barcode,frequency,current_aisle,current_shelf',
+    'Hand Scanner Pro,4001234567890,87,A,1',
+    'Packing Tape 48mm,4009876543210,75,A,2',
+    'Bubble Wrap Roll 1m,5001234567890,72,A,3',
+    'Corrugated Box 30x20,5009876543210,68,B,1',
+    'Foam Sheets Pack,6001234567890,61,A,4',
+    'Stretch Wrap 500m,6009876543210,58,B,2',
+    'Safety Gloves S,7001234567890,54,C,1',
+    'Safety Gloves M,7002234567890,52,C,2',
+    'Safety Gloves L,7003234567890,47,B,3',
+    'Label Printer Ribbon,7009876543210,43,C,3',
+    'Barcode Labels Roll,8001234567890,39,D,1',
+    'Box Cutter Blades,8009876543210,35,D,2',
+    'Pallet Wrap 450mm,9001234567890,31,D,3',
+    'Cable Ties 200mm,9009876543210,28,E,1',
+    'Warehouse Markers,1001234567890,24,E,2',
+    'Inventory Tags,1009876543210,21,E,3',
+    'Metal Racking Bolts,1101234567890,18,F,1',
+    'Shelf Dividers,1109876543210,15,F,2',
+    'Storage Bins Small,1201234567890,12,F,3',
+    'Storage Bins Large,1209876543210,9,G,1',
+    'Pallets Wooden,1301234567890,7,G,2',
+    'Forklift Battery,1309876543210,5,G,3',
+    'Seasonal Deco Box,1401234567890,3,H,1',
+    'Archived Documents,1409876543210,1,H,2',
+  ];
+  dl(rows.join('\n'),'sample_inventory.csv','text/csv');
+}
+
+// ─── ITEMS TABLE ─────────────────────────────────────────────
+function getItemPos(item){
+  for(let r=0;r<S.rows;r++)
+    for(let c=0;c<S.cols;c++){
+      const cd=S.grid[r][c];
+      if(cd.type===SHELF&&cd.aisle===item.aisle&&+cd.shelf===+item.shelf)
+        return {r,c};
+    }
+  return null;
+}
+
+function getItemProx(item){
+  const p=getItemPos(item); if(!p) return null;
+  return S.proximity[`${p.r},${p.c}`]??null;
+}
+
+function updateItemsTable(){
+  document.getElementById('itemCount').textContent=S.items.length;
+  const tbody=document.getElementById('itemsBody');
+  if(!S.items.length){
+    tbody.innerHTML='<tr><td colspan="5" class="info-empty">No items imported</td></tr>'; return;
+  }
+  const sorted=[...S.items].sort((a,b)=>b.frequency-a.frequency);
+  tbody.innerHTML=sorted.map(item=>{
+    const prox=getItemProx(item);
+    const found=getItemPos(item)!==null;
+    let pb='<span style="color:#334155">—</span>';
+    if(prox!==null){
+      const cls=prox<=4?'bg':prox<=10?'by':'br';
+      pb=`<span class="badge ${cls}">${prox}</span>`;
+    }
+    const ok=found?'<span style="color:#4ade80;font-size:11px">✓</span>':'<span style="color:#ef4444;font-size:10px" title="Shelf not found in grid">?</span>';
+    return `<tr onclick="highlightItemOnGrid('${item.aisle}',${item.shelf})">
+      <td style="max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${item.name}">${item.name}</td>
+      <td><span style="color:#f59e0b;font-weight:800">${item.frequency}</span></td>
+      <td style="color:#7dd3fc">${item.aisle}${item.shelf}</td>
+      <td>${pb}</td>
+      <td>${ok}</td>
+    </tr>`;
+  }).join('');
+}
+
+function highlightItemOnGrid(aisle,shelf){
+  document.querySelectorAll('.item-highlight').forEach(e=>e.classList.remove('item-highlight'));
+  for(let r=0;r<S.rows;r++){
+    for(let c=0;c<S.cols;c++){
+      const cd=S.grid[r][c];
+      if(cd.type===SHELF&&cd.aisle===aisle&&+cd.shelf===+shelf){
+        const el=document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+        if(el){ el.classList.add('item-highlight'); el.scrollIntoView({behavior:'smooth',block:'center'}); }
+      }
+    }
+  }
+}
+
+// ─── OPTIMISATION ────────────────────────────────────────────
+function runOptimization(){
+  if(!S.dispatch){ notify('Place a dispatch point first','err'); return; }
+  if(!S.items.length){ notify('Import items first','err'); return; }
+  if(!Object.keys(S.proximity).length){ calculateProximity(); }
+
+  const threshold=+document.getElementById('threshold').value||3;
+
+  // All labeled shelf positions with known proximity, sorted closest-first
+  const shelves=[];
+  for(let r=0;r<S.rows;r++){
+    for(let c=0;c<S.cols;c++){
+      const cd=S.grid[r][c];
+      const key=`${r},${c}`;
+      if(cd.type===SHELF&&cd.aisle&&S.proximity[key]!==undefined){
+        shelves.push({r,c,aisle:cd.aisle,shelf:cd.shelf,prox:S.proximity[key]});
+      }
+    }
+  }
+  shelves.sort((a,b)=>a.prox-b.prox);
+
+  // Items sorted highest-frequency first
+  const items=[...S.items].sort((a,b)=>b.frequency-a.frequency);
+
+  const recs=[];
+  items.forEach((item,idx)=>{
+    const optimal=shelves[idx]; if(!optimal) return;
+    const curPos=getItemPos(item); if(!curPos) return;
+    const curProx=S.proximity[`${curPos.r},${curPos.c}`]; if(curProx===undefined) return;
+    const diff=curProx-optimal.prox;
+    if(diff>threshold){
+      recs.push({
+        name:item.name,barcode:item.barcode,freq:item.frequency,
+        curAisle:item.aisle,curShelf:item.shelf,curProx,
+        tgtAisle:optimal.aisle,tgtShelf:optimal.shelf,tgtProx:optimal.prox,
+        gain:diff
+      });
+    }
+  });
+
+  recs.sort((a,b)=>b.gain-a.gain);
+  S.lastRecs=recs;
+  renderRecommendations(recs,threshold);
+  updateItemsTable();
+}
+
+function renderRecommendations(recs,threshold){
+  const el=document.getElementById('optResults');
+  if(!recs.length){
+    el.innerHTML=`<div style="text-align:center;padding:18px">
+      <div style="font-size:26px;margin-bottom:6px">✅</div>
+      <div style="color:#4ade80;font-weight:800;font-size:13px">Layout Optimised!</div>
+      <div style="color:#475569;font-size:11px;margin-top:4px">All items are within threshold (±${threshold} steps)</div>
+    </div>`;
+    return;
+  }
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+    <span style="color:#f59e0b;font-weight:800;font-size:12px">${recs.length} item${recs.length!==1?'s':''} to reposition</span>
+    <span style="color:#475569;font-size:10px">threshold &gt;${threshold}</span>
+  </div>`+
+  recs.map(r=>`
+    <div class="rec-card">
+      <div class="rec-name">${r.name}</div>
+      <div class="rec-meta">Barcode: ${r.barcode} &nbsp;·&nbsp; Frequency: <span style="color:#f59e0b;font-weight:800">${r.freq}</span>/period</div>
+      <div class="rec-move">
+        <div class="loc-box">
+          <div class="loc-label" style="color:#ef4444">Current</div>
+          <div class="loc-val" style="color:#f87171">${r.curAisle}${r.curShelf}</div>
+          <div class="loc-prox" style="color:#6b7280">Prox ${r.curProx}</div>
+        </div>
+        <div class="arrow-box">→</div>
+        <div class="loc-box">
+          <div class="loc-label" style="color:#4ade80">Move To</div>
+          <div class="loc-val" style="color:#4ade80">${r.tgtAisle}${r.tgtShelf}</div>
+          <div class="loc-prox" style="color:#6b7280">Prox ${r.tgtProx}</div>
+        </div>
+        <div class="gain-box">
+          <div class="gain-val">-${r.gain}</div>
+          <div class="gain-label">steps</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function exportRecommendations(){
+  if(!S.lastRecs.length){ notify('No recommendations to export','err'); return; }
+  const header='item_name,barcode,frequency,current_aisle,current_shelf,current_proximity,target_aisle,target_shelf,target_proximity,steps_saved';
+  const rows=S.lastRecs.map(r=>`${r.name},${r.barcode},${r.freq},${r.curAisle},${r.curShelf},${r.curProx},${r.tgtAisle},${r.tgtShelf},${r.tgtProx},${r.gain}`);
+  dl([header,...rows].join('\n'),'relocation_plan.csv','text/csv');
+  notify('Exported relocation plan');
+}
+
+// ─── PRESET LAYOUT ───────────────────────────────────────────
+function loadPreset(){
+  S.rows=14; S.cols=20;
+  document.getElementById('gridRows').value=14;
+  document.getElementById('gridCols').value=20;
+  S.grid=emptyGrid(14,20);
+  S.dispatch=null; S.proximity={}; S.showProx=false;
+
+  // 4 shelf blocks (2 cols each) × 2 row bands = 8 aisle columns matching sample CSV
+  const shelfCols=[1,2,5,6,10,11,15,16];
+  const band1=[1,2,3,4], band2=[7,8,9,10];
+
+  shelfCols.forEach(col=>{
+    [...band1,...band2].forEach(row=>{
+      S.grid[row][col]={type:SHELF,aisle:null,shelf:null};
+    });
+  });
+
+  S.dispatch={r:13,c:10};
+
+  renderGrid();
+  notify('Example layout loaded → click Auto-Label then Calculate Proximity');
+}
+
+// ─── UTILITIES ───────────────────────────────────────────────
+function dl(content,filename,type){
+  const blob=new Blob([content],{type});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+let _notifTimer;
+function notify(msg,type='ok'){
+  let el=document.querySelector('.notif');
+  if(!el){el=document.createElement('div');el.className='notif';document.body.appendChild(el);}
+  el.style.background=type==='err'?'#dc2626':'#1d4ed8';
+  el.style.color='#fff';
+  el.textContent=msg;
+  el.style.opacity='1';
+  clearTimeout(_notifTimer);
+  _notifTimer=setTimeout(()=>{el.style.opacity='0';},3000);
+}
+
+// ─── START ───────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
